@@ -652,13 +652,15 @@ Footboard XI, además del centro de partido con Socket.IO.
   en difícil; allí coinciden también la liga y edades próximas. La fecha de
   nacimiento final distingue la solución.
 
-### Pendiente (reparto)
-- **Compañero (ver `AGENTS.md`):** todo el frontend (diseño y vistas a su
-  criterio) y usuario simulado. Libertad en la API;
-  no toca `ml/`, el proxy de xG ni la estructura de carpetas.
-- **Alejandro:** commits y PRs; decidir mejoras del xG (restricciones monótonas,
-  indicador femenino/masculino, `freeze_frame`); promocionar la ejecución elegida
-  (`OUTPUT_AI/` está en `.gitignore`); despliegue en Render; guion y grabación del vídeo.
+### Pendiente (fase de cierre, desde el 30-11)
+- **Alcance congelado:** el compañero ya no participa; Alejandro cierra el
+  proyecto solo. No se añaden funcionalidades nuevas: solo despliegue,
+  compactar código, corregir inconsistencias y retoques estéticos del frontend.
+- **Despliegue en Render (30-11):** API, web y servicio de xG. Requiere
+  promocionar la ejecución elegida del modelo (`OUTPUT_AI/` está en `.gitignore`).
+- **Alejandro:** commits y PRs; guion y grabación del vídeo. Las mejoras del xG
+  (restricciones monótonas, indicador femenino/masculino, `freeze_frame`) quedan
+  fuera salvo decisión expresa.
 - Confirmar con el profesor que la temática de fútbol está aprobada por escrito.
 
 ### Decisiones abiertas

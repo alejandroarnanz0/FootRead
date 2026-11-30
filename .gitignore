@@ -27,10 +27,21 @@ Thumbs.db
 # Data (frozen source files, see data/README.md)
 data/*
 !data/README.md
+# Except the events of the replayable matches: the replayer needs them on Render
+!data/statsbomb_open_data/
+data/statsbomb_open_data/*
+!data/statsbomb_open_data/events/
 
 # Generated data explorers (ml/tools/explore_dataset/explore.py), embed the data
 ml/tools/explore_dataset/output/
 
 # ML runs: one folder per training run (models, metrics, figures). Not versioned;
 # the run chosen for serving is promoted explicitly.
-ml/OUTPUT_AI/
+ml/OUTPUT_AI/*
+# Promoted run (served in production): only the files serve.py loads
+!ml/OUTPUT_AI/2026-11-21_1014_tuned/
+ml/OUTPUT_AI/2026-11-21_1014_tuned/*
+!ml/OUTPUT_AI/2026-11-21_1014_tuned/model.json
+!ml/OUTPUT_AI/2026-11-21_1014_tuned/calibrator.joblib
+!ml/OUTPUT_AI/2026-11-21_1014_tuned/features.json
+!ml/OUTPUT_AI/2026-11-21_1014_tuned/metrics.json

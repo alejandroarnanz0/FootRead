@@ -1,0 +1,68 @@
+# Render Blueprint: API (Node), xG service (Docker/Python) and web (static).
+# Secrets marked `sync: false` are entered once in the Render dashboard.
+# URLs between services are also entered by hand: Render adds a random suffix
+# to each .onrender.com name, so they are only known after the first deploy.
+services:
+  - type: web
+    name: footboard-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: api
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: CORS_ORIGIN
+        sync: false # https://footboard-web-xxxx.onrender.com
+      - key: ML_SERVICE_URL
+        sync: false # https://footboard-ml-xxxx.onrender.com
+      - key: ML_TIMEOUT_MS
+        value: 15000 # the free xG service may be waking up
+      - key: REPLAY_AGENT
+        value: "true"
+      - key: REPLAY_EMAIL
+        sync: false
+      - key: REPLAY_PASSWORD
+        sync: false
+
+  - type: web
+    name: footboard-ml
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: ml
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MODEL_RUN
+        value: 2026-11-21_1014_tuned
+
+  - type: web
+    name: footboard-web
+    runtime: static
+    branch: main
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: VITE_API_URL
+        sync: false # https://footboard-api-xxxx.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
