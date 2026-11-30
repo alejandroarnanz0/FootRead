@@ -1,0 +1,111 @@
+{
+  "test": {
+    "baseline_logistic": {
+      "log_loss": 0.302,
+      "brier": 0.0863,
+      "pr_auc": 0.2803,
+      "roc_auc": 0.7344,
+      "mean_xg": 0.1005,
+      "goal_rate": 0.1054
+    },
+    "xgboost_raw": {
+      "log_loss": 0.2831,
+      "brier": 0.0814,
+      "pr_auc": 0.3459,
+      "roc_auc": 0.7828,
+      "mean_xg": 0.1006,
+      "goal_rate": 0.1054
+    },
+    "xgboost_calibrated": {
+      "log_loss": 0.2829,
+      "brier": 0.0814,
+      "pr_auc": 0.3459,
+      "roc_auc": 0.7828,
+      "mean_xg": 0.1044,
+      "goal_rate": 0.1054
+    },
+    "statsbomb": {
+      "log_loss": 0.2707,
+      "brier": 0.077,
+      "pr_auc": 0.4206,
+      "roc_auc": 0.8053,
+      "mean_xg": 0.0949,
+      "goal_rate": 0.1054
+    }
+  },
+  "bootstrap_log_loss_difference": {
+    "ours_minus_statsbomb": {
+      "observed": 0.01224,
+      "ci95": [
+        0.00741,
+        0.01691
+      ],
+      "significant": true,
+      "iterations": 1000,
+      "resampled_unit": "match"
+    },
+    "ours_minus_baseline": {
+      "observed": -0.01911,
+      "ci95": [
+        -0.02366,
+        -0.01465
+      ],
+      "significant": true,
+      "iterations": 1000,
+      "resampled_unit": "match"
+    }
+  },
+  "best_iteration": 230,
+  "calibration_method": "sigmoid",
+  "penalty_xg": 0.7333,
+  "top_features_gain": {
+    "angle": 99.89,
+    "header_distance": 78.64,
+    "in_box": 70.65,
+    "distance": 69.95,
+    "play_pattern=from_corner": 46.5,
+    "under_pressure": 33.98,
+    "technique=normal": 25.81,
+    "technique=lob": 25.39,
+    "shot_type=open_play": 19.23,
+    "play_pattern=from_counter": 18.36
+  },
+  "top_features_shap": {
+    "distance": 0.5667,
+    "angle": 0.5425,
+    "header_distance": 0.2354,
+    "technique=normal": 0.1453,
+    "play_pattern=from_corner": 0.0902,
+    "under_pressure": 0.0808,
+    "shot_type=open_play": 0.068,
+    "technique=lob": 0.0427,
+    "lateral_offset": 0.036,
+    "play_pattern=from_counter": 0.0294
+  },
+  "demo_matches": [
+    {
+      "match_id": 3869685,
+      "label": "Argentina vs France, FIFA World Cup 2022 final",
+      "shots": 27,
+      "goals": 3,
+      "our_xg": 2.86,
+      "statsbomb_xg": 2.68
+    },
+    {
+      "match_id": 2302764,
+      "label": "AC Milan vs Liverpool, Champions League final 2005",
+      "shots": 40,
+      "goals": 6,
+      "our_xg": 4.17,
+      "statsbomb_xg": 4.17
+    },
+    {
+      "match_id": 3825700,
+      "label": "Real Madrid vs Rayo Vallecano, La Liga 2015-16",
+      "shots": 38,
+      "goals": 11,
+      "our_xg": 4.65,
+      "statsbomb_xg": 5.0
+    }
+  ]
+}
