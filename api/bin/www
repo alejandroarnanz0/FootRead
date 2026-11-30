@@ -16,7 +16,25 @@ server.listen(port);
 
 server.on('listening', () => {
   console.log(`API listening on port ${port}`);
+  if (process.env.REPLAY_AGENT === 'true') startReplayAgent();
 });
+
+// Production (Render): the replay agent (scripts/replay.js --agent, CLAUDE.md
+// 14.3) runs as a child process of the API instead of a paid worker. It logs in
+// with REPLAY_EMAIL / REPLAY_PASSWORD and is restarted if it dies.
+let agent = null;
+function startReplayAgent() {
+  const { fork } = require('child_process');
+  const path = require('path');
+  agent = fork(path.join(__dirname, '..', 'scripts', 'replay.js'),
+    ['--agent', `--api=http://127.0.0.1:${port}/api`]);
+  agent.on('exit', (code) => {
+    agent = null;
+    if (closing) return;
+    console.error(`Replay agent exited (${code}); restarting in 10 s`);
+    setTimeout(startReplayAgent, 10_000).unref();
+  });
+}
 
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
@@ -33,6 +51,7 @@ let closing = false;
 async function shutdown() {
   if (closing) return;
   closing = true;
+  agent?.kill();
   try {
     await io.close();
     await mongoose.disconnect();
