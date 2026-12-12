@@ -656,8 +656,16 @@ Footboard XI, además del centro de partido con Socket.IO.
 - **Alcance congelado:** el compañero ya no participa; Alejandro cierra el
   proyecto solo. No se añaden funcionalidades nuevas: solo despliegue,
   compactar código, corregir inconsistencias y retoques estéticos del frontend.
-- **Despliegue en Render (30-11):** API, web y servicio de xG. Requiere
-  promocionar la ejecución elegida del modelo (`OUTPUT_AI/` está en `.gitignore`).
+- **Desplegado en Render (30-11, PR #13, Blueprint `render.yaml`):**
+  web https://footboard-web.onrender.com, API https://footboard-api.onrender.com
+  (base `footboard`) y xG https://footboard-ml.onrender.com (Docker, ejecución
+  promocionada `2026-11-21_1014_tuned`, versionada en el repo). El agente del
+  reproductor corre dentro de la API (`REPLAY_AGENT=true`, `bin/www`) y los
+  eventos de los 3 partidos reproducibles están versionados en `data/`.
+  Comprobado: health, CORS, Socket.IO, login y predicción de xG vía API.
+  Plan gratuito: los servicios se duermen tras 15 min (30-60 s al despertar).
+- **Memoria en PDF (12-12):** `docs/Footboard-memoria.pdf` (19 págs., capturas
+  de la web desplegada y gráficas del modelo). Complementa al vídeo, no lo sustituye.
 - **Alejandro:** commits y PRs; guion y grabación del vídeo. Las mejoras del xG
   (restricciones monótonas, indicador femenino/masculino, `freeze_frame`) quedan
   fuera salvo decisión expresa.
