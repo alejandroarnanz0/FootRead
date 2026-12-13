@@ -68,8 +68,8 @@ export default function App() {
             <>
               <Link className="brand" to="/">Footboard</Link>
               <nav aria-label="Navegación principal">
-                <NavLink to="/" end>Explorador</NavLink>
                 <NavLink to="/overview">Visión general</NavLink>
+                <NavLink to="/" end>Explorador</NavLink>
                 <Link to="/matches" className={atMatches || inMatch ? 'active' : undefined}
                   aria-current={atMatches ? 'page' : undefined}>Partidos</Link>
                 <NavLink to="/compare">Comparador</NavLink>
