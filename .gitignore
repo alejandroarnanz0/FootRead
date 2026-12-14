@@ -45,3 +45,7 @@ ml/OUTPUT_AI/2026-11-21_1014_tuned/*
 !ml/OUTPUT_AI/2026-11-21_1014_tuned/calibrator.joblib
 !ml/OUTPUT_AI/2026-11-21_1014_tuned/features.json
 !ml/OUTPUT_AI/2026-11-21_1014_tuned/metrics.json
+
+# Local guides, not part of the repository
+CLAUDE.md
+AGENTS.md
