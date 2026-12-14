@@ -6,4 +6,3 @@ Aplicación de scouting y analítica de fútbol con datos de Transfermarkt y Sta
 - **Partidos** (`/matches`): catálogo de replays con búsqueda por equipo, filtros por competición y eventos, y orden por fecha.
 - **Centro de partido** (`/live/:matchId`): marcador, cronología, mapa de tiros y evolución del xG cuando hay eventos registrados. Se actualiza mediante consultas REST periódicas. Socket.IO queda pendiente.
 
-Consulta [CLAUDE.md](CLAUDE.md) para la arquitectura y los endpoints, y [AGENTS.md](AGENTS.md) para la puesta en marcha local y las pruebas.
