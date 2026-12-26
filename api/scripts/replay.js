@@ -2,11 +2,18 @@
 // as if they were happening live (CLAUDE.md 14.3).
 //
 //   node scripts/replay.js --match=3869685 [--speed=60] [--reset]
+//                          [--types=shot,foul] [--interval=2000] [--limit=20] [--loop[=3]]
 //
-// --speed   acceleration factor: 60 plays 90 minutes in 90 seconds (default 60)
-// --reset   clears the match's stored events before starting
-// --api     API base URL (default API_URL env, or http://localhost:<PORT|3000>/api)
-// --file    events JSON (default data/statsbomb_open_data/events/<match>.json)
+// --speed     acceleration factor: 60 plays 90 minutes in 90 seconds (default 60)
+// --interval  fixed wait between events, in ms; replaces the match rhythm (--speed)
+// --types     only these kinds of event (comma-separated): shot, own-goal, foul,
+//             bad-behaviour, substitution, key-pass (default: all of them)
+// --limit     only the first N selected events
+// --loop      repeats the replay N times (bare --loop: until Ctrl+C); every round
+//             clears the match's events first, so they are stored again
+// --reset     clears the match's stored events before starting
+// --api       API base URL (default API_URL env, or http://localhost:<PORT|3000>/api)
+// --file      events JSON (default data/statsbomb_open_data/events/<match>.json)
 //
 // Logs in with REPLAY_EMAIL / REPLAY_PASSWORD from the root .env. Logs in again
 // only when the API answers 401 (the token lasts one hour).
@@ -30,9 +37,32 @@ function isUseful(event) {
   return type === 'Pass' && Boolean(event.pass?.shot_assist || event.pass?.goal_assist);
 }
 
-// Useful events in StatsBomb order (its `index`).
-function selectEvents(events) {
-  return events.filter(isUseful).sort((a, b) => a.index - b.index);
+// Names accepted by --types, and the StatsBomb types each one stands for.
+const TYPE_ALIASES = {
+  shot: ['Shot'],
+  'own-goal': ['Own Goal For', 'Own Goal Against'],
+  foul: ['Foul Committed'],
+  'bad-behaviour': ['Bad Behaviour'],
+  substitution: ['Substitution'],
+  'key-pass': ['Pass'],
+};
+
+// "shot,foul" -> Set of StatsBomb type names. Unknown names stop with an error.
+function parseTypes(list) {
+  const names = list.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!names.length) throw new Error('--types needs at least one type');
+  const unknown = names.filter((n) => !TYPE_ALIASES[n]);
+  if (unknown.length) {
+    throw new Error(`Unknown --types: ${unknown.join(', ')} (valid: ${Object.keys(TYPE_ALIASES).join(', ')})`);
+  }
+  return new Set(names.flatMap((n) => TYPE_ALIASES[n]));
+}
+
+// Useful events in StatsBomb order (its `index`); `types` narrows them down.
+function selectEvents(events, types = null) {
+  return events
+    .filter((e) => isUseful(e) && (!types || types.has(e.type.name)))
+    .sort((a, b) => a.index - b.index);
 }
 
 // StatsBomb minutes run on across periods (2nd half starts at 45, extra time at
@@ -41,7 +71,9 @@ const gameSeconds = (e) => e.minute * 60 + (e.second || 0);
 
 // Real waiting time before each event: the game gap divided by the speed.
 // Stoppage time makes the clock go back at the start of a period: never negative.
-function delaysMs(events, speed) {
+// With `interval` every event waits the same, whatever the match clock says.
+function delaysMs(events, speed, interval = null) {
+  if (interval) return events.map((e, i) => (i === 0 ? 0 : interval));
   return events.map((e, i) => (i === 0 ? 0 : (Math.max(0, gameSeconds(e) - gameSeconds(events[i - 1])) * 1000) / speed));
 }
 
@@ -102,29 +134,48 @@ const describe = (e, stored) => {
   return `${clock} P${e.period} ${e.team.name.padEnd(16)} ${what}${e.player ? ` (${e.player.name})` : ''}`;
 };
 
-async function replay({ matchId, events, speed = 60, reset = false, client, wait = sleep, log = console.log }) {
-  const selected = selectEvents(events);
-  const delays = delaysMs(selected, speed);
-  log(`Match ${matchId}: ${selected.length} of ${events.length} events, speed x${speed}`);
-  if (reset) {
-    await client.request('DELETE', `/matches/${matchId}/events`);
-    log('Stored events cleared');
-  }
+// `loop`: number of rounds (Infinity = until the process stops). Every round
+// after the first clears the match, otherwise the API would keep the events
+// it already has (idempotent by sequence) and store nothing new.
+async function replay({
+  matchId, events, speed = 60, reset = false, types = null, interval = null, limit = null, loop = 1,
+  client, wait = sleep, log = console.log,
+}) {
+  let selected = selectEvents(events, types);
+  if (limit) selected = selected.slice(0, limit);
+  if (!selected.length) throw new Error('No events to send: check --types and --limit');
+  const delays = delaysMs(selected, speed, interval);
+  const rhythm = interval ? `one every ${interval} ms` : `speed x${speed}`;
+  const rounds = loop === Infinity ? 'until Ctrl+C' : `${loop} round${loop > 1 ? 's' : ''}`;
+  log(`Match ${matchId}: ${selected.length} of ${events.length} events, ${rhythm}, ${rounds}`);
+
   let created = 0;
-  for (let i = 0; i < selected.length; i++) {
-    if (delays[i]) await wait(delays[i]);
-    // Wait for each answer before the next one: events must arrive in order.
-    const { status, data } = await client.request('POST', `/matches/${matchId}/events`, selected[i]);
-    if (status === 201) created++;
-    log(describe(selected[i], data));
+  let sent = 0;
+  let round = 0;
+  let state;
+  while (round < loop) {
+    round++;
+    if (reset || round > 1) {
+      await client.request('DELETE', `/matches/${matchId}/events`);
+      log(round > 1 ? `Round ${round}: stored events cleared` : 'Stored events cleared');
+    }
+    for (let i = 0; i < selected.length; i++) {
+      if (delays[i]) await wait(delays[i]);
+      // Wait for each answer before the next one: events must arrive in order.
+      const { status, data } = await client.request('POST', `/matches/${matchId}/events`, selected[i]);
+      sent++;
+      if (status === 201) created++;
+      log(describe(selected[i], data));
+    }
+    ({ data: state } = await client.request('GET', `/matches/${matchId}/state`));
+    log(
+      `${loop > 1 ? `Round ${round} end` : 'Final'}: ${state.homeTeam} ${state.score.home}-${state.score.away} ${state.awayTeam}` +
+        (state.shootout ? ` (penalties ${state.shootout.home}-${state.shootout.away})` : '') +
+        ` · xG ${state.xgAccumulated.home}-${state.xgAccumulated.away}`
+    );
+    if (round < loop && interval) await wait(interval);
   }
-  const { data: state } = await client.request('GET', `/matches/${matchId}/state`);
-  log(
-    `Final: ${state.homeTeam} ${state.score.home}-${state.score.away} ${state.awayTeam}` +
-      (state.shootout ? ` (penalties ${state.shootout.home}-${state.shootout.away})` : '') +
-      ` · xG ${state.xgAccumulated.home}-${state.xgAccumulated.away}`
-  );
-  return { sent: selected.length, created, state };
+  return { sent, created, rounds: round, state };
 }
 
 // ---------------------------------------------------------------------------
@@ -364,14 +415,37 @@ function parseArgs(argv) {
   const agent = argv.includes('--agent');
   const matchId = get('match');
   if (!matchId && !agent) {
-    throw new Error('Usage: node scripts/replay.js --match=<match_id> [--speed=60] [--reset]  |  --agent [--speed=20]');
+    throw new Error(
+      'Usage: node scripts/replay.js --match=<match_id> [--speed=60 | --interval=<ms>] [--types=shot,foul,...]' +
+        ' [--limit=N] [--loop[=N]] [--reset]  |  --agent [--speed=20]'
+    );
   }
   const speed = Number(get('speed') || (agent ? 20 : 60));
   if (!(speed > 0)) throw new Error('--speed must be a positive number');
   const api = get('api') || process.env.API_URL || `http://localhost:${process.env.PORT || 3000}/api`;
   const eventsDir = get('events-dir') || DEFAULT_EVENTS_DIR;
   const file = get('file') || path.join(eventsDir, `${matchId}.json`);
-  return { matchId, speed, reset: argv.includes('--reset'), api, file, agent, eventsDir };
+
+  // Options of a single replay. The agent takes its orders from the web instead.
+  const has = (name) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (agent && ['types', 'interval', 'limit', 'loop'].some(has)) {
+    throw new Error('--types, --interval, --limit and --loop only apply to a single replay (--match), not to --agent');
+  }
+  const typesArg = has('types') ? get('types') : null;
+  const types = typesArg === null ? null : parseTypes(typesArg || '');
+  const interval = has('interval') ? Number(get('interval')) : null;
+  if (interval !== null && !(interval > 0)) throw new Error('--interval must be a positive number of milliseconds');
+  const limit = has('limit') ? Number(get('limit')) : null;
+  if (limit !== null && !(Number.isInteger(limit) && limit > 0)) throw new Error('--limit must be a positive integer');
+  // --loop alone repeats forever; --loop=N, N rounds. Never reads the next argument.
+  const loopArg = argv.find((a) => a === '--loop' || a.startsWith('--loop='));
+  let loop = 1;
+  if (loopArg === '--loop') loop = Infinity;
+  else if (loopArg) {
+    loop = Number(loopArg.split('=')[1]);
+    if (!(Number.isInteger(loop) && loop > 0)) throw new Error('--loop must be a positive integer (or bare --loop)');
+  }
+  return { matchId, speed, reset: argv.includes('--reset'), api, file, agent, eventsDir, types, interval, limit, loop };
 }
 
 async function main() {
@@ -394,7 +468,8 @@ async function main() {
 }
 
 module.exports = {
-  selectEvents, delaysMs, gameSeconds, ApiClient, replay, parseArgs, USEFUL_TYPES, ReplaySession, ReplayAgent,
+  selectEvents, delaysMs, gameSeconds, ApiClient, replay, parseArgs, parseTypes, USEFUL_TYPES, TYPE_ALIASES,
+  ReplaySession, ReplayAgent,
 };
 
 if (require.main === module) {
